@@ -1,0 +1,23 @@
+{
+ "week_ending": "2026-12-14",
+ "bookings": [
+  {
+   "booking_id": "B5",
+   "ota": "OTA-A",
+   "room_amount": 900,
+   "tax_amount": 90,
+   "commission_pct": 18,
+   "status": "confirmed",
+   "payout_received": 811.8
+  },
+  {
+   "booking_id": "B1",
+   "ota": "OTA-A",
+   "room_amount": 1000,
+   "tax_amount": 0,
+   "commission_pct": 18,
+   "status": "confirmed",
+   "payout_received": 820
+  }
+ ]
+}
