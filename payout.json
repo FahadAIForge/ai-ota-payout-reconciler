@@ -1,0 +1,616 @@
+{
+ "id": "OtaPayoutRec14",
+ "active": true,
+ "connections": {
+  "Weekly Schedule (Mon 09:00)": {
+   "main": [
+    [
+     {
+      "index": 0,
+      "node": "Validate Batch",
+      "type": "main"
+     }
+    ]
+   ]
+  },
+  "Payout Check Webhook": {
+   "main": [
+    [
+     {
+      "index": 0,
+      "node": "Validate Batch",
+      "type": "main"
+     }
+    ]
+   ]
+  },
+  "Validate Batch": {
+   "main": [
+    [
+     {
+      "index": 0,
+      "node": "Normalise Bookings",
+      "type": "main"
+     }
+    ]
+   ]
+  },
+  "Normalise Bookings": {
+   "main": [
+    [
+     {
+      "index": 0,
+      "node": "Compute Expected Payout",
+      "type": "main"
+     }
+    ]
+   ]
+  },
+  "Compute Expected Payout": {
+   "main": [
+    [
+     {
+      "index": 0,
+      "node": "Route by Tier",
+      "type": "main"
+     }
+    ]
+   ]
+  },
+  "Flagged Bookings": {
+   "main": [
+    [
+     {
+      "index": 0,
+      "node": "AI Dispute Note",
+      "type": "main"
+     }
+    ]
+   ]
+  },
+  "AI Dispute Note": {
+   "main": [
+    [
+     {
+      "index": 0,
+      "node": "Parse Dispute Note",
+      "type": "main"
+     }
+    ]
+   ]
+  },
+  "Parse Dispute Note": {
+   "main": [
+    [
+     {
+      "index": 0,
+      "node": "Merge Results",
+      "type": "main"
+     }
+    ]
+   ]
+  },
+  "Merge Results": {
+   "main": [
+    [
+     {
+      "index": 0,
+      "node": "Rank & Total Owed",
+      "type": "main"
+     }
+    ]
+   ]
+  },
+  "Rank & Total Owed": {
+   "main": [
+    [
+     {
+      "index": 0,
+      "node": "Build Reconciliation Report",
+      "type": "main"
+     }
+    ]
+   ]
+  },
+  "Build Reconciliation Report": {
+   "main": [
+    [
+     {
+      "index": 0,
+      "node": "Respond — Reconciliation",
+      "type": "main"
+     }
+    ]
+   ]
+  },
+  "Respond — Reconciliation": {
+   "main": [
+    [
+     {
+      "index": 0,
+      "node": "Log Run Summary",
+      "type": "main"
+     }
+    ]
+   ]
+  },
+  "Route by Tier": {
+   "main": [
+    [
+     {
+      "index": 0,
+      "node": "Flagged Bookings",
+      "type": "main"
+     }
+    ],
+    [
+     {
+      "index": 1,
+      "node": "Flagged Bookings",
+      "type": "main"
+     }
+    ],
+    [
+     {
+      "index": 2,
+      "node": "Flagged Bookings",
+      "type": "main"
+     }
+    ],
+    [
+     {
+      "index": 1,
+      "node": "Merge Results",
+      "type": "main"
+     }
+    ],
+    [
+     {
+      "index": 1,
+      "node": "Merge Results",
+      "type": "main"
+     }
+    ],
+    [
+     {
+      "index": 2,
+      "node": "Merge Results",
+      "type": "main"
+     }
+    ],
+    [
+     {
+      "index": 2,
+      "node": "Merge Results",
+      "type": "main"
+     }
+    ]
+   ]
+  },
+  "Groq Chat Model": {
+   "ai_languageModel": [
+    [
+     {
+      "index": 0,
+      "node": "AI Dispute Note",
+      "type": "ai_languageModel"
+     }
+    ]
+   ]
+  }
+ },
+ "name": "AI OTA Payout Reconciler",
+ "nodes": [
+  {
+   "id": "71e0e68f-8d3a-4880-944f-2d52fe6f1788",
+   "name": "README Note",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "color": 4,
+    "content": "## AI OTA Payout Reconciler (demo - 5 bookings)\nThe OTA paid $811.80. It owed $828. The $16.20 gap was commission charged on tax. Weekly (Schedule Trigger Mon 09:00) or on a manual batch (Webhook POST /payout-check: {week_ending, bookings:[{booking_id, ota, room_amount, tax_amount, commission_pct, status, payout_received}]}), deterministic Code computes the expected payout per booking: commission on the ROOM amount ONLY, tax pass-through returned in full, cancelled = $0 expected. MATCH / UNDERPAID / MISSING (expected > 0, received $0) / CLAWBACK_RISK (cancelled but paid - kept OUT of the owed total) / OVERPAID / UNKNOWN (missing data, never guessed, excluded). AI (Groq) drafts the dispute note ONLY for UNDERPAID + MISSING + CLAWBACK_RISK - never changes a number. Ranked report + total money owed. No dispute sent, no money moved. Schedule runs use the demo batch until a real OTA ledger is connected.",
+    "height": 400,
+    "width": 680
+   }
+  },
+  {
+   "id": "4731d438-3120-4991-989b-f4f03c738777",
+   "name": "Weekly Schedule (Mon 09:00)",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    460
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "0 9 * * 1"
+      }
+     ]
+    }
+   },
+   "notes": "Weekly OTA payout reconciliation, Monday 09:00. Runs the demo batch until a real OTA bookings + payout ledger source is connected."
+  },
+  {
+   "id": "e15adbf4-f7d1-4a60-b61a-9fe34160bdc1",
+   "name": "Payout Check Webhook",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    680
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "options": {},
+    "path": "payout-check",
+    "responseMode": "responseNode"
+   },
+   "notes": "POST a bookings batch here (JSON): {week_ending: '2026-12-14', bookings: [{booking_id: 'B5', ota: 'OTA-A', room_amount: 900, tax_amount: 90, commission_pct: 18, status: 'confirmed', payout_received: 811.80}, ...]}. payout_received null = not in ledger yet (UNKNOWN, never guessed); 0 = ledger shows no payout (MISSING).",
+   "webhookId": "d4e8b2c1-9f5a-4a7b-8c3d-6f9a8b7c5d42"
+  },
+  {
+   "id": "041155dc-6027-470c-8c61-67b60054e214",
+   "name": "Validate Batch",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    280,
+    560
+   ],
+   "parameters": {
+    "jsCode": "const body = $json.body || $json;\n// Schedule Trigger runs carry no batch: fall back to the demo batch so the\n// weekly run is runnable as-is. In live use this is where the real OTA\n// bookings + payout ledger would be loaded instead.\nconst DEMO_BOOKINGS = [\n  {booking_id: 'B1', ota: 'OTA-A', room_amount: 1000, tax_amount: 0, commission_pct: 18, status: 'confirmed', payout_received: 820},\n  {booking_id: 'B2', ota: 'OTA-A', room_amount: 640, tax_amount: 0, commission_pct: 15, status: 'confirmed', payout_received: 510},\n  {booking_id: 'B3', ota: 'OTA-B', room_amount: 480, tax_amount: 0, commission_pct: 20, status: 'confirmed', payout_received: 0},\n  {booking_id: 'B4', ota: 'OTA-B', room_amount: 300, tax_amount: 0, commission_pct: 20, status: 'cancelled', payout_received: 240},\n  {booking_id: 'B5', ota: 'OTA-A', room_amount: 900, tax_amount: 90, commission_pct: 18, status: 'confirmed', payout_received: 811.80}\n];\nconst week_ending = (body.week_ending || '2026-12-14').toString().trim();\nconst source = Array.isArray(body.bookings) ? 'webhook' : 'schedule-demo';\nconst bookings = Array.isArray(body.bookings) ? body.bookings : DEMO_BOOKINGS;\nif (!bookings.length) throw new Error('Invalid batch: bookings must be a non-empty array');\nbookings.forEach(function(b, i) {\n  if (!b || !b.booking_id) throw new Error('Invalid batch: booking #' + (i + 1) + ' needs a booking_id');\n});\nreturn [{json: {week_ending, source, bookings}}];\n"
+   }
+  },
+  {
+   "id": "41b05053-dd72-48d8-ad78-0bf677e8d7e6",
+   "name": "Normalise Bookings",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    520,
+    560
+   ],
+   "parameters": {
+    "jsCode": "const d = $json;\nfunction num(v) { return (typeof v === 'number' && isFinite(v)) ? v : null; }\nconst bookings = d.bookings.map(function(b) {\n  return {\n    booking_id: b.booking_id.toString().trim(),\n    ota: b.ota ? b.ota.toString().trim() : 'OTA',\n    room_amount: num(b.room_amount),\n    tax_amount: num(b.tax_amount) === null ? 0 : num(b.tax_amount),\n    commission_pct: num(b.commission_pct),\n    status: b.status ? b.status.toString().trim().toLowerCase() : null,\n    payout_received: num(b.payout_received)\n  };\n});\nreturn [{json: Object.assign({}, d, {bookings})}];\n"
+   }
+  },
+  {
+   "id": "06ae8edb-3e96-4593-81c9-b4ece4cae5ac",
+   "name": "Compute Expected Payout",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    760,
+    560
+   ],
+   "parameters": {
+    "jsCode": "const d = $json;\nfunction r2(n) { return Math.round(n * 100) / 100; }\n// Deterministic expected payout. Commission is contracted on the ROOM\n// amount only; tax is a pass-through the OTA must return in full.\n// Cancelled booking = $0 expected, so any money received for one is\n// CLAWBACK_RISK (the OTA will reclaim it) and is NEVER counted in the\n// money-owed total. Missing room/commission/status/payout data =\n// UNKNOWN, never guessed, excluded from totals. One item per booking.\nreturn d.bookings.map(function(b) {\n  const missing = [];\n  if (b.room_amount === null) missing.push('room_amount');\n  if (b.commission_pct === null) missing.push('commission_pct');\n  if (b.status !== 'confirmed' && b.status !== 'cancelled') missing.push('status');\n  if (b.payout_received === null) missing.push('payout_received');\n  if (missing.length) {\n    return {json: Object.assign({}, b, {\n      commission_amount: null, expected_payout: null, difference: null,\n      amount_owed: 0, clawback_amount: 0, tier: 'UNKNOWN',\n      note: 'Missing ' + missing.join(', ') + ' - refused to judge, excluded from totals. Staff check the OTA ledger.',\n      dispute_note: null\n    })};\n  }\n  if (b.status === 'cancelled') {\n    const claw = r2(b.payout_received);\n    return {json: Object.assign({}, b, {\n      commission_amount: 0, expected_payout: 0, difference: r2(0 - b.payout_received),\n      amount_owed: 0, clawback_amount: claw > 0 ? claw : 0,\n      tier: claw > 0 ? 'CLAWBACK_RISK' : 'MATCH', note: null, dispute_note: null\n    })};\n  }\n  const commission = r2(b.room_amount * b.commission_pct / 100);\n  const expected = r2(b.room_amount - commission + b.tax_amount);\n  const diff = r2(expected - b.payout_received);\n  let tier = 'MATCH';\n  if (b.payout_received === 0 && expected > 0) tier = 'MISSING';\n  else if (diff > 0.005) tier = 'UNDERPAID';\n  else if (diff < -0.005) tier = 'OVERPAID';\n  return {json: Object.assign({}, b, {\n    commission_amount: commission, expected_payout: expected, difference: diff,\n    amount_owed: (tier === 'UNDERPAID' || tier === 'MISSING') ? diff : 0,\n    clawback_amount: 0, tier: tier, note: null, dispute_note: null\n  })};\n});\n"
+   }
+  },
+  {
+   "id": "4269b819-c9db-4231-bb60-8d05a307607e",
+   "name": "Route by Tier",
+   "type": "n8n-nodes-base.switch",
+   "typeVersion": 3.2,
+   "position": [
+    1000,
+    560
+   ],
+   "parameters": {
+    "mode": "rules",
+    "rules": {
+     "values": [
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "loose",
+         "version": 2
+        },
+        "conditions": [
+         {
+          "id": "9aa493d4-ba95-40e8-bb80-6668a439c63b",
+          "leftValue": "={{ $json.tier }}",
+          "rightValue": "UNDERPAID",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "UNDERPAID"
+      },
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "loose",
+         "version": 2
+        },
+        "conditions": [
+         {
+          "id": "e0fc8d72-7715-4799-9d3a-0b2a7eed18c3",
+          "leftValue": "={{ $json.tier }}",
+          "rightValue": "MISSING",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "MISSING"
+      },
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "loose",
+         "version": 2
+        },
+        "conditions": [
+         {
+          "id": "78cf9db8-2154-4160-b462-aba34d5ab302",
+          "leftValue": "={{ $json.tier }}",
+          "rightValue": "CLAWBACK_RISK",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "CLAWBACK_RISK"
+      },
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "loose",
+         "version": 2
+        },
+        "conditions": [
+         {
+          "id": "0a80f732-8fd1-4df0-81d3-110c0a7eb059",
+          "leftValue": "={{ $json.tier }}",
+          "rightValue": "MATCH",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "MATCH"
+      },
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "loose",
+         "version": 2
+        },
+        "conditions": [
+         {
+          "id": "ba2c165a-8536-4735-88f3-4ca8aeb21402",
+          "leftValue": "={{ $json.tier }}",
+          "rightValue": "OVERPAID",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "OVERPAID"
+      },
+      {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "loose",
+         "version": 2
+        },
+        "conditions": [
+         {
+          "id": "18cbe9bb-1a1a-4939-ad26-6c32db06fbb2",
+          "leftValue": "={{ $json.tier }}",
+          "rightValue": "UNKNOWN",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "renameOutput": true,
+       "outputKey": "UNKNOWN"
+      }
+     ]
+    },
+    "options": {
+     "fallbackOutput": "extra",
+     "renameFallbackOutput": true,
+     "fallbackOutputKey": "UNKNOWN"
+    }
+   }
+  },
+  {
+   "id": "8818cb0e-5579-4868-b1c0-f10b4ee1c1c6",
+   "name": "Flagged Bookings",
+   "type": "n8n-nodes-base.merge",
+   "typeVersion": 3,
+   "position": [
+    1240,
+    300
+   ],
+   "parameters": {
+    "mode": "append",
+    "numberInputs": 3,
+    "options": {}
+   }
+  },
+  {
+   "id": "2c02a218-0382-4d50-9cf0-ba052794b5e3",
+   "name": "AI Dispute Note",
+   "type": "@n8n/n8n-nodes-langchain.agent",
+   "typeVersion": 3.1,
+   "position": [
+    1480,
+    300
+   ],
+   "parameters": {
+    "promptType": "define",
+    "text": "={{ '<context>You draft a short dispute note a small hotel can send its OTA (online travel agency) about one booking payout. The tier and every number were decided by deterministic code - you did NOT decide them and must never change or restate them differently.</context>' + '<task>Return ONLY one JSON object, no markdown, no fences, no commentary, with flat keys: booking_id, dispute_note.</task>' + '<input>Booking: ' + $json.booking_id + ' | OTA: ' + $json.ota + ' | Tier: ' + $json.tier + ' | Room: $' + $json.room_amount + ' | Tax pass-through: $' + $json.tax_amount + ' | Commission: ' + $json.commission_pct + '% on room only | Expected payout: $' + $json.expected_payout + ' | Received: $' + $json.payout_received + ' | Amount owed: $' + $json.amount_owed + ' | Clawback amount: $' + $json.clawback_amount + '</input>' + '<rules>booking_id must be exactly the booking id given. dispute_note: under 60 words, polite and factual. For UNDERPAID or MISSING: state expected vs received and ask the OTA to review and remit the shortfall; if tax is above zero, note commission applies to the room amount only, not the tax pass-through. For CLAWBACK_RISK: this is an internal hold note, not a dispute - the booking was cancelled but paid, so hold the amount for reclaim. Never invent a number, a date, or a contract clause. Never accuse the OTA of fraud.</rules>' }}",
+    "options": {
+     "systemMessage": "You draft one short OTA dispute note per flagged booking. Return ONLY the JSON object - no markdown, no fences, no extra commentary."
+    }
+   }
+  },
+  {
+   "id": "41af94aa-a625-4886-b6ba-79635abf3796",
+   "name": "Parse Dispute Note",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1720,
+    300
+   ],
+   "parameters": {
+    "jsCode": "// AI Agent output {output: '<json>'} per flagged booking - recover the\n// dispute note and re-attach it to the computed booking (matched by\n// booking_id). Every number and the tier always come from Compute\n// Expected Payout, never the AI.\nconst computed = $('Compute Expected Payout').all().map(function(i) { return i.json; });\nfunction textOf(raw) {\n  if (typeof raw === 'string') return raw.trim();\n  if (raw && typeof raw === 'object') return (raw.output || raw.text || raw.message || '').toString().trim();\n  return '';\n}\nlet raw = textOf($json.output);\nraw = raw.replace(/```json/gi, '').replace(/```/g, '').trim();\nlet parsed = null;\ntry { parsed = JSON.parse(raw); } catch (e) {\n  const m = raw.match(/\\{[\\s\\S]*\\}/);\n  if (m) { try { parsed = JSON.parse(m[0]); } catch (e2) { parsed = null; } }\n}\nconst id = parsed && parsed.booking_id ? parsed.booking_id.toString().trim() : null;\nconst base = computed.find(function(b) { return b.booking_id === id; });\nif (!base) throw new Error('Dispute note parse failed: AI output did not name a computed booking: ' + raw.slice(0, 200));\nconst note = parsed.dispute_note ? parsed.dispute_note.toString().trim() : '';\nconst fallback = base.tier === 'CLAWBACK_RISK'\n  ? ('Booking ' + base.booking_id + ' was cancelled but $' + base.clawback_amount.toFixed(2) + ' was paid out. Hold this amount - the OTA is expected to reclaim it.')\n  : ('Booking ' + base.booking_id + ': expected payout $' + base.expected_payout.toFixed(2) + ' (room $' + base.room_amount.toFixed(2) + ' less ' + base.commission_pct + '% commission on room only, plus tax pass-through $' + base.tax_amount.toFixed(2) + '), received $' + base.payout_received.toFixed(2) + '. Shortfall $' + base.amount_owed.toFixed(2) + ' - please review and remit.');\nreturn {json: Object.assign({}, base, {dispute_note: note || fallback})};\n",
+    "mode": "runOnceForEachItem"
+   }
+  },
+  {
+   "id": "32a8563b-b967-45e5-b4a7-82d52c053fa8",
+   "name": "Merge Results",
+   "type": "n8n-nodes-base.merge",
+   "typeVersion": 3,
+   "position": [
+    1960,
+    560
+   ],
+   "parameters": {
+    "mode": "append",
+    "numberInputs": 3,
+    "options": {}
+   }
+  },
+  {
+   "id": "af03efee-29fd-4ef7-b9d2-572eff64a53b",
+   "name": "Rank & Total Owed",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2200,
+    560
+   ],
+   "parameters": {
+    "jsCode": "const meta = $('Validate Batch').first().json;\nfunction r2(n) { return Math.round(n * 100) / 100; }\n// Merge Results appends flagged (with AI dispute notes), MATCH/OVERPAID\n// and UNKNOWN branches. Dedupe by booking_id, rank by money at stake\n// (owed, then clawback) descending, UNKNOWN last, excluded from totals.\nconst seen = {};\nconst bookings = [];\n$input.all().forEach(function(i) {\n  const b = i.json;\n  if (b && b.booking_id && !seen[b.booking_id]) { seen[b.booking_id] = true; bookings.push(b); }\n});\nif (!bookings.length) throw new Error('Rank failed: no bookings reached the report');\nfunction stake(b) { return Math.max(b.amount_owed || 0, b.clawback_amount || 0); }\nbookings.sort(function(a, b) {\n  if (a.tier === 'UNKNOWN' && b.tier === 'UNKNOWN') return a.booking_id.localeCompare(b.booking_id);\n  if (a.tier === 'UNKNOWN') return 1;\n  if (b.tier === 'UNKNOWN') return -1;\n  return stake(b) - stake(a);\n});\nlet rank = 0;\nbookings.forEach(function(b) { b.rank = b.tier === 'UNKNOWN' ? null : ++rank; });\nconst owed = r2(bookings.reduce(function(s, b) { return s + (b.amount_owed || 0); }, 0));\nconst claw = r2(bookings.reduce(function(s, b) { return s + (b.clawback_amount || 0); }, 0));\nreturn [{json: {\n  week_ending: meta.week_ending,\n  source: meta.source,\n  bookings: bookings,\n  ranking: bookings.map(function(b) { return b.booking_id; }),\n  counts: {\n    match: bookings.filter(function(b) { return b.tier === 'MATCH'; }).length,\n    underpaid: bookings.filter(function(b) { return b.tier === 'UNDERPAID'; }).length,\n    missing: bookings.filter(function(b) { return b.tier === 'MISSING'; }).length,\n    clawback_risk: bookings.filter(function(b) { return b.tier === 'CLAWBACK_RISK'; }).length,\n    overpaid: bookings.filter(function(b) { return b.tier === 'OVERPAID'; }).length,\n    unknown: bookings.filter(function(b) { return b.tier === 'UNKNOWN'; }).length\n  },\n  total_money_owed: owed,\n  total_clawback_risk: claw\n}}];\n"
+   }
+  },
+  {
+   "id": "b94669ac-239d-436c-a67f-b5fb78a4b068",
+   "name": "Build Reconciliation Report",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2440,
+    560
+   ],
+   "parameters": {
+    "jsCode": "const d = $json;\nfunction money(v) { return v === null || v === undefined ? '-' : '$' + Number(v).toFixed(2); }\nconst rows = d.bookings.map(function(b) {\n  const note = b.dispute_note ? '<br><em>' + b.dispute_note + '</em>' : (b.note ? '<br><em>' + b.note + '</em>' : '');\n  return '<tr><td>' + (b.rank === null ? '-' : b.rank) + '</td><td>' + b.booking_id + ' (' + b.ota + ')</td><td>' + money(b.room_amount) + '</td><td>' + money(b.tax_amount) + '</td><td>' + (b.commission_pct === null ? '-' : b.commission_pct + '%') + '</td><td>' + money(b.expected_payout) + '</td><td>' + money(b.payout_received) + '</td><td>' + b.tier + '</td><td>' + note + '</td></tr>';\n}).join('');\nconst html = '<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>OTA Payout Reconciliation - week ending ' + d.week_ending + '</title></head><body>'\n  + '<h1>OTA Payout Reconciliation</h1>'\n  + '<p>Week ending ' + d.week_ending + ' | MATCH: ' + d.counts.match + ' | UNDERPAID: ' + d.counts.underpaid + ' | MISSING: ' + d.counts.missing + ' | CLAWBACK_RISK: ' + d.counts.clawback_risk + ' | OVERPAID: ' + d.counts.overpaid + ' | UNKNOWN: ' + d.counts.unknown + '</p>'\n  + '<p><strong>Money owed to the property: $' + d.total_money_owed.toFixed(2) + '</strong> (underpaid + missing payouts). Clawback risk held separately: $' + d.total_clawback_risk.toFixed(2) + ' paid on cancelled bookings - expect the OTA to reclaim it, do not spend it.</p>'\n  + '<table border=\"1\" cellpadding=\"6\"><tr><th>Rank</th><th>Booking</th><th>Room</th><th>Tax pass-through</th><th>Commission</th><th>Expected</th><th>Received</th><th>Tier</th><th>Dispute note</th></tr>' + rows + '</table>'\n  + '<p><small>Deterministic maths decides: expected payout = room - commission (commission on the ROOM amount only, never on tax) + tax pass-through in full; cancelled = $0 expected, so money received on a cancelled booking is CLAWBACK_RISK and is kept out of the owed total; missing data = UNKNOWN, never guessed, excluded from totals. AI only drafts the dispute note for UNDERPAID / MISSING / CLAWBACK_RISK; it never changes a number. No dispute is sent and no money moves automatically - staff review and send.</small></p>'\n  + '</body></html>';\nreturn [{json: Object.assign({}, d, {report_html: html})}];\n"
+   }
+  },
+  {
+   "id": "6e9eab12-a84c-4396-9766-91e0a00979d1",
+   "name": "Respond — Reconciliation",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    2680,
+    560
+   ],
+   "parameters": {
+    "respondWith": "text",
+    "responseBody": "={{ JSON.stringify($json) }}",
+    "options": {
+     "responseHeaders": {
+      "entries": [
+       {
+        "name": "Content-Type",
+        "value": "application/json; charset=utf-8"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "43557ceb-220d-4334-88cd-43b0efc01484",
+   "name": "Log Run Summary",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2920,
+    560
+   ],
+   "parameters": {
+    "jsCode": "const d = $json;\nreturn [{json: {\n  logged: true,\n  week_ending: d.week_ending,\n  source: d.source,\n  counts: d.counts,\n  total_money_owed: d.total_money_owed,\n  total_clawback_risk: d.total_clawback_risk,\n  summary: 'Payout reconciliation week ending ' + d.week_ending + ': ' + d.counts.match + ' MATCH, ' + d.counts.underpaid + ' UNDERPAID, ' + d.counts.missing + ' MISSING, ' + d.counts.clawback_risk + ' CLAWBACK_RISK, ' + d.counts.unknown + ' UNKNOWN. Owed $' + d.total_money_owed.toFixed(2) + ', clawback risk $' + d.total_clawback_risk.toFixed(2) + '.'\n}}];\n"
+   }
+  },
+  {
+   "id": "f6625526-089d-436f-99f6-f9414aa01d27",
+   "name": "Groq Chat Model",
+   "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+   "typeVersion": 1,
+   "position": [
+    1480,
+    60
+   ],
+   "parameters": {
+    "model": "openai/gpt-oss-120b",
+    "options": {
+     "temperature": 0.3,
+     "maxTokensToSample": 8000
+    }
+   },
+   "credentials": {
+    "groqApi": {
+     "id": "7JX1ltl0qs1xrSEY",
+     "name": "Groq account"
+    }
+   }
+  }
+ ],
+ "pinData": {},
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

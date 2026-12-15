@@ -1,0 +1,24 @@
+The OTA paid $811.80. It owed $828. The $16.20 gap was commission charged on tax.
+
+Small hotels live on OTA bookings — and OTA commission is not small. Cloudbeds' OTA commission guide puts the average at 15% to 30%+ depending on the platform, the market, and the property's leverage.
+
+At those rates, a payout nobody checks booking by booking is money leaking quietly. So I built the AI OTA Payout Reconciler in n8n.
+
+Every week it takes the bookings and the payout ledger, and deterministic code — never AI arithmetic — computes what each payout should have been: commission on the room amount only, tax pass-through returned in full, cancelled bookings expecting $0.
+
+Then it sorts every booking: MATCH, UNDERPAID, MISSING, CLAWBACK RISK, OVERPAID, or UNKNOWN when data is missing — never guessed, excluded from the totals.
+
+In today's live test batch of 5 bookings it found:
+• One exact match — $820 expected, $820 received
+• One underpaid by $34 — $544 expected, $510 received
+• One payout missing entirely — $384 expected, $0 received
+• One cancelled booking that was still paid $240 — flagged as clawback risk and kept OUT of the owed total, because the OTA will take it back
+• One underpaid by $16.20 — commission wrongly charged on the $90 tax pass-through
+
+Total money owed to the property: $434.20. Clawback risk held separately: $240.
+
+The AI's only job is drafting the dispute note for each flagged booking, with the exact numbers the code computed. It never changes a figure, no dispute is sent automatically, and no money moves without staff review.
+
+Live tests: 5/5 passed on the real webhook, including the tax trap, the cancelled-but-paid case, and a missing-data booking it refused to judge.
+
+If your property takes OTA bookings and nobody reconciles the payouts, DM me "PAYOUT" and I'll show you how this runs on your own ledger.
